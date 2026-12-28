@@ -28,7 +28,7 @@ jobs:
 
       - name: Validate JavaScript syntax
         run: |
-          python3 - &lt;&lt;'PY'
+          python3 - <<'PY'
           import re
           from pathlib import Path
 

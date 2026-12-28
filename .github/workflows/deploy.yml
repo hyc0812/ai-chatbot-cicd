@@ -1,6 +1,51 @@
+name: AI Chatbot CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  continuous-integration:
+    name: Continuous Integration
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Validate application file
+        run: |
+          test -s index.html
+          echo "Application file validation successful."
+
+      - name: Validate JavaScript syntax
+        run: |
+          python3 -c '
+          import re
+          from pathlib import Path
+
+          html = Path("index.html").read_text()
+          scripts = re.findall(r"\x3cscript\x3e(.*?)\x3c/script\x3e", html, re.S)
+
+          if not scripts:
+              raise SystemExit("JavaScript not found.")
+
+          Path("/tmp/application.js").write_text("\n".join(scripts))
+          '
+          node --check /tmp/application.js
+          echo "JavaScript validation successful."
+
   continuous-deployment:
     name: Continuous Deployment
     needs: continuous-integration
+    if: github.ref == 'refs/heads/main'
     runs-on: self-hosted
 
     steps:

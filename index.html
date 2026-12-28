@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>AI Chat Playground</title>
+<style>
+:root {color-scheme:light;--ink:#18263b;--muted:#657188;--blue:#185bb5;--line:#d8e0ea;--bg:#f0f5fa}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;min-height:100vh}
+header{display:flex;align-items:center;gap:14px;padding:22px clamp(16px,5vw,65px);background:white;border-bottom:1px solid var(--line)}
+.logo{background:#17365d;color:white;font-weight:800;border-radius:12px;width:48px;height:48px;display:grid;place-items:center;flex:none}
+h1{font-size:clamp(19px,3vw,25px);margin:0;line-height:1.25} .subtitle{font-size:13px;color:var(--muted);margin:4px 0 0}
+.badge{margin-left:auto;border-radius:30px;background:#e8edf3;color:#475569;padding:7px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.badge.connected{background:#e4f4e9;color:#21633e}
+main{max-width:860px;margin:0 auto;padding:clamp(24px,7vh,68px) 18px}
+.card{border:1px solid var(--line);border-radius:18px;background:white;padding:clamp(22px,5vw,40px);box-shadow:0 16px 40px #2c4d7710}
+#connectPanel{max-width:570px;margin:0 auto} h2{margin:0 0 8px;font-size:26px;line-height:1.2}
+p{margin:0 0 20px;color:var(--muted)} label{display:block;font-weight:650;margin:18px 0 7px}
+input,textarea{width:100%;font:inherit;color:var(--ink);background:white;border:1px solid #bbc9d9;border-radius:9px;padding:12px}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid #85b4ef;outline-offset:2px}
+button{font:inherit;font-weight:650;border:1px solid var(--line);background:white;color:var(--ink);border-radius:9px;padding:10px 16px;cursor:pointer}
+button.primary{color:white;background:var(--blue);border-color:var(--blue)} button.primary:hover{background:#124a96} button:disabled{opacity:.55;cursor:not-allowed}
+.row{display:flex;gap:10px;align-items:center}.row input{min-width:0}.wide{width:100%;margin-top:16px}
+.provider{background:#f1f6fa;border-radius:10px;padding:15px 16px;margin-top:20px;font-weight:700}
+.provider small{display:block;color:var(--muted);font-weight:500;font-size:12px}
+a{color:var(--blue)} .note{font-size:13px;margin:16px 0 0}.error{color:#a12424;white-space:pre-wrap;margin:12px 0 0;font-size:14px}
+[hidden]{display:none!important}.chathead{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.chathead h2{font-size:22px;margin:0}.actions{display:flex;gap:8px}.messages{min-height:260px;max-height:55vh;overflow:auto;margin:22px 0;padding:16px;background:#f7f9fc;border:1px solid var(--line);border-radius:12px}
+.empty{color:var(--muted);font-size:15px;text-align:center;padding:55px 12px}.message{margin:0 0 15px;max-width:90%;width:fit-content}
+.message.user{margin-left:auto}.sender{font-size:12px;color:var(--muted);font-weight:700;margin:0 0 4px}.message.user .sender{text-align:right}
+.bubble{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:11px;padding:11px 14px;background:white}
+.message.user .bubble{background:#e5efff;border-color:#ccdff8}.composer{display:flex;gap:10px;align-items:flex-end}.composer textarea{resize:vertical;min-height:50px}.composer button{flex:none}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:0 18px 22px}
+@media(max-width:480px){header{gap:9px;padding:14px}.logo{width:38px;height:38px}.badge{font-size:11px;padding:5px 8px}.subtitle{font-size:11px}.actions button{padding:8px 10px;font-size:13px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true">AI</div>
+  <div><h1>AI Chat Playground</h1><p class="subtitle">CCMP 609 · CI/CD Pipeline Lab</p></div>
+  <span class="badge" id="status" role="status">Not connected</span>
+</header>
+<main>
+  <section id="connectPanel" class="card">
+    <h2>Connect to your AI service</h2>
+    <p>Enter your Gemini API key to start a conversation.</p>
+    <div class="provider"><small>AI provider</small>Google Gemini</div>
+    <form id="connectForm">
+      <label for="keyInput">API key</label>
+      <div class="row">
+        <input id="keyInput" type="password" placeholder="Enter your Gemini API key" autocomplete="off" spellcheck="false" required>
+        <button type="button" id="showKey" aria-pressed="false">Show</button>
+      </div>
+      <button id="connectButton" class="primary wide" type="submit">Verify &amp; Connect</button>
+      <div id="connectError" class="error" role="alert"></div>
+    </form>
+    <p class="note"><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Get a Gemini API key</a></p>
+    <p class="note">Classroom prototype: use your own restricted test key and non-sensitive questions. The key is kept in page memory only. Production apps should use a secure backend.</p>
+  </section>
+  <section id="chatPanel" class="card" hidden>
+    <div class="chathead">
+      <h2>Chat with Gemini</h2>
+      <div class="actions">
+        <button id="newChat" type="button">New chat</button>
+        <button id="disconnect" type="button">Disconnect</button>
+      </div>
+    </div>
+    <div id="messages" class="messages" role="log" aria-live="polite"><div class="empty">Ask a question to start chatting.</div></div>
+    <form class="composer" id="chatForm">
+      <label for="question" hidden>Message</label>
+      <textarea id="question" rows="2" maxlength="4000" placeholder="Ask a question..." required></textarea>
+      <button class="primary" id="sendButton" type="submit">Send</button>
+    </form>
+    <div id="chatError" class="error" role="alert"></div>
+  </section>
+</main>
+<footer>Saskatchewan Polytechnic · Implementation of Artificial Intelligence Cloud Services</footer>
+<script>
+"use strict";
+
+// Instructor configuration: update this value if model availability changes.
+const MODEL = "gemini-3.1-flash-lite";
+const API_URL = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
+let apiKey = "";
+let history = [];
+let busy = false;
+
+const byId = (id) => document.getElementById(id);
+const keyInput = byId("keyInput");
+const connectButton = byId("connectButton");
+const sendButton = byId("sendButton");
+const question = byId("question");
+
+async function callGemini(key, contents) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000);
+  try {
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "x-goog-api-key": key},
+      body: JSON.stringify({contents}),
+      signal: controller.signal,
+      referrerPolicy: "no-referrer",
+      redirect: "error"
+    });
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) throw new Error("API key or project access was rejected.");
+      if (response.status === 429) throw new Error("API quota or rate limit reached. Try again later.");
+      if (response.status === 404) throw new Error("The configured AI model is not available. Contact your instructor.");
+      throw new Error("AI request failed (HTTP " + response.status + "). Check your API key and project.");
+    }
+    const data = await response.json();
+    const parts = data.candidates?.[0]?.content?.parts || [];
+    const answer = parts.filter(part => !part.thought).map(part => part.text || "").join("").trim();
+    if (!answer) throw new Error("The AI service returned no text. Try a different question.");
+    return answer;
+  } catch (error) {
+    if (error.name === "AbortError") throw new Error("Request timed out. Please try again.");
+    if (error instanceof TypeError) throw new Error("Connection failed. Check network access and browser/API compatibility.");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function setBusy(value) {
+  busy = value;
+  connectButton.disabled = value;
+  sendButton.disabled = value;
+  byId("newChat").disabled = value;
+  byId("disconnect").disabled = value;
+  question.disabled = value;
+}
+
+function clearChat() {
+  history = [];
+  const messages = byId("messages");
+  messages.replaceChildren();
+  const empty = document.createElement("div");
+  empty.className = "empty";
+  empty.textContent = "Ask a question to start chatting.";
+  messages.append(empty);
+  byId("chatError").textContent = "";
+  question.value = "";
+}
+
+function appendMessage(role, text) {
+  const messages = byId("messages");
+  messages.querySelector(".empty")?.remove();
+  const message = document.createElement("div");
+  message.className = "message " + role;
+  const sender = document.createElement("div");
+  sender.className = "sender";
+  sender.textContent = role === "user" ? "You" : "Gemini";
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = text;
+  message.append(sender, bubble);
+  messages.append(message);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+byId("showKey").addEventListener("click", () => {
+  const visible = keyInput.type === "password";
+  keyInput.type = visible ? "text" : "password";
+  byId("showKey").textContent = visible ? "Hide" : "Show";
+  byId("showKey").setAttribute("aria-pressed", String(visible));
+});
+
+byId("connectForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (busy) return;
+  const candidate = keyInput.value.trim();
+  if (!candidate) return;
+  setBusy(true);
+  connectButton.textContent = "Connecting...";
+  byId("connectError").textContent = "";
+  try {
+    await callGemini(candidate, [{role:"user", parts:[{text:"Reply with OK."}]}]);
+    apiKey = candidate;
+    keyInput.value = "";
+    keyInput.type = "password";
+    byId("showKey").textContent = "Show";
+    byId("showKey").setAttribute("aria-pressed", "false");
+    clearChat();
+    byId("connectPanel").hidden = true;
+    byId("chatPanel").hidden = false;
+    byId("status").textContent = "API connected";
+    byId("status").classList.add("connected");
+  } catch (error) {
+    byId("connectError").textContent = error.message;
+  } finally {
+    setBusy(false);
+    connectButton.textContent = "Verify & Connect";
+    if (apiKey) question.focus();
+  }
+});
+
+byId("chatForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (busy || !apiKey) return;
+  const text = question.value.trim();
+  if (!text) return;
+  setBusy(true);
+  sendButton.textContent = "Sending...";
+  byId("chatError").textContent = "";
+  question.value = "";
+  const userMessage = {role:"user", parts:[{text}]};
+  appendMessage("user", text);
+  try {
+    const response = await callGemini(apiKey, [...history, userMessage]);
+    history.push(userMessage, {role:"model", parts:[{text:response}]});
+    history = history.slice(-20);
+    appendMessage("model", response);
+  } catch (error) {
+    byId("chatError").textContent = error.message;
+    question.value = text;
+  } finally {
+    setBusy(false);
+    sendButton.textContent = "Send";
+    question.focus();
+  }
+});
+
+byId("newChat").addEventListener("click", () => { clearChat(); question.focus(); });
+byId("disconnect").addEventListener("click", () => {
+  apiKey = "";
+  clearChat();
+  byId("chatPanel").hidden = true;
+  byId("connectPanel").hidden = false;
+  byId("status").textContent = "Not connected";
+  byId("status").classList.remove("connected");
+  keyInput.focus();
+});
+</script>
+</body>
+</html>
